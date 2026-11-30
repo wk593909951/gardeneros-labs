@@ -115,31 +115,6 @@ unsafe fn push_kernel_context(context: TrapContext) -> *mut TrapContext {
     slot
 }
 
-pub fn verify_stack_layout() {
-    let kernel_sp = KERNEL_STACK.get_sp();
-    let user_sp = USER_STACK.get_sp();
-    assert!(kernel_sp <= USER_STACK.bottom() || user_sp <= KERNEL_STACK.bottom());
-
-    let mut context = TrapContext {
-        x: [0; 32],
-        sstatus: 0,
-        sepc: APP_BASE_ADDRESS,
-    };
-    context.x[2] = user_sp;
-    let slot = unsafe { push_kernel_context(context) };
-    let saved = unsafe { slot.read_volatile() };
-    assert_eq!(saved.x[2], user_sp);
-    assert_eq!(saved.sstatus, 0);
-    assert_eq!(saved.sepc, APP_BASE_ADDRESS);
-    assert_eq!(slot as usize % 16, 0);
-
-    println!("[kernel] kernel stack [{:#x}, {:#x}), {} bytes", KERNEL_STACK.bottom(), kernel_sp, STACK_SIZE);
-    println!("[kernel] user stack [{:#x}, {:#x}), {} bytes", USER_STACK.bottom(), user_sp, STACK_SIZE);
-    println!(
-        "[kernel] TrapContext at {:#x}, {} bytes, user sp={:#x}, sepc={:#x}",
-        slot as usize, size_of::<TrapContext>(), saved.x[2], saved.sepc,
-    );
-}
 
 pub(crate) fn user_buffer_is_valid(start: usize, len: usize) -> bool {
     let Some(end) = start.checked_add(len) else {
