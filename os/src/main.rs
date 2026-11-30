@@ -6,6 +6,7 @@ mod console;
 mod lang_items;
 mod sbi;
 mod batch;
+mod trap;
 
 use core::arch::global_asm;
 
@@ -49,6 +50,7 @@ pub fn rust_main() -> ! {
     println!(".bss [{:#x}, {:#x})", sbss as *const () as usize, ebss as *const () as usize);
     println!("Hello, world!");
     batch::init();
+    batch::verify_stack_layout();
     batch::load_next_app();
     panic!("Shutdown machine!");
 }

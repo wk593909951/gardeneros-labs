@@ -1,5 +1,8 @@
 use core::arch::asm;
-use core::cell::RefCell;
+use core::cell::{RefCell, UnsafeCell};
+use core::mem::size_of;
+
+use crate::trap::TrapContext;
 
 use lazy_static::lazy_static;
 
@@ -79,4 +82,61 @@ pub fn load_next_app() {
     let mut manager = APP_MANAGER.inner.borrow_mut();
     manager.load_app(manager.current_app);
     manager.current_app += 1;
+}
+
+const STACK_SIZE: usize = 4096 * 2;
+
+#[repr(align(4096))]
+struct Stack(UnsafeCell<[u8; STACK_SIZE]>);
+
+// Separate writable stacks for the single-hart batch kernel.
+unsafe impl Sync for Stack {}
+
+impl Stack {
+    const fn new() -> Self {
+        Self(UnsafeCell::new([0; STACK_SIZE]))
+    }
+
+    fn bottom(&self) -> usize {
+        self.0.get() as *mut u8 as usize
+    }
+
+    fn get_sp(&self) -> usize {
+        self.bottom() + STACK_SIZE
+    }
+}
+
+static KERNEL_STACK: Stack = Stack::new();
+static USER_STACK: Stack = Stack::new();
+
+unsafe fn push_kernel_context(context: TrapContext) -> *mut TrapContext {
+    let slot = (KERNEL_STACK.get_sp() - size_of::<TrapContext>()) as *mut TrapContext;
+    unsafe { slot.write(context) };
+    slot
+}
+
+pub fn verify_stack_layout() {
+    let kernel_sp = KERNEL_STACK.get_sp();
+    let user_sp = USER_STACK.get_sp();
+    assert!(kernel_sp <= USER_STACK.bottom() || user_sp <= KERNEL_STACK.bottom());
+
+    let mut context = TrapContext {
+        x: [0; 32],
+        sstatus: 0,
+        sepc: APP_BASE_ADDRESS,
+    };
+    context.x[2] = user_sp;
+    let slot = unsafe { push_kernel_context(context) };
+    let saved = unsafe { slot.read_volatile() };
+    assert_eq!(saved.x[2], user_sp);
+    assert_eq!(saved.sstatus, 0);
+    assert_eq!(saved.sepc, APP_BASE_ADDRESS);
+    assert_eq!(slot as usize % 16, 0);
+
+    println!("[kernel] kernel stack [{:#x}, {:#x}), {} bytes", KERNEL_STACK.bottom(), kernel_sp, STACK_SIZE);
+    println!("[kernel] user stack [{:#x}, {:#x}), {} bytes", USER_STACK.bottom(), user_sp, STACK_SIZE);
+    println!(
+        "[kernel] TrapContext at {:#x}, {} bytes, user sp={:#x}, sepc={:#x}",
+        slot as usize, size_of::<TrapContext>(), saved.x[2], saved.sepc,
+    );
 }
