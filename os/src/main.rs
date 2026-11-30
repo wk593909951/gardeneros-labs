@@ -7,6 +7,7 @@ mod lang_items;
 mod sbi;
 mod batch;
 mod trap;
+mod syscall;
 
 use core::arch::global_asm;
 
@@ -51,6 +52,6 @@ pub fn rust_main() -> ! {
     println!("Hello, world!");
     batch::init();
     batch::verify_stack_layout();
-    batch::load_next_app();
-    panic!("Shutdown machine!");
+    trap::init();
+    batch::run_next_app();
 }

@@ -1,3 +1,53 @@
 mod context;
 
+use core::arch::global_asm;
+use riscv::register::{
+    scause::{self, Exception, Trap},
+    stval,
+    stvec::{self, TrapMode},
+};
+
+use crate::batch::run_next_app;
+use crate::syscall::syscall;
+
 pub(crate) use context::TrapContext;
+
+global_asm!(include_str!("trap.S"));
+
+const _: () = {
+    assert!(core::mem::size_of::<TrapContext>() == 34 * 8);
+    assert!(core::mem::offset_of!(TrapContext, sstatus) == 32 * 8);
+    assert!(core::mem::offset_of!(TrapContext, sepc) == 33 * 8);
+};
+
+pub fn init() {
+    unsafe extern "C" {
+        fn __alltraps();
+    }
+    let entry = __alltraps as *const () as usize;
+    unsafe { stvec::write(entry, TrapMode::Direct) };
+    assert_eq!(stvec::read().bits(), entry);
+    println!("[kernel] Trap vector (direct) at {:#x}", entry);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn trap_handler(cx: &mut TrapContext) -> &mut TrapContext {
+    let cause = scause::read().cause();
+    let value = stval::read();
+    match cause {
+        Trap::Exception(Exception::UserEnvCall) => {
+            cx.sepc += 4;
+            cx.x[10] = syscall(cx.x[17], [cx.x[10], cx.x[11], cx.x[12]]) as usize;
+        }
+        Trap::Exception(Exception::StoreFault | Exception::StorePageFault) => {
+            println!("[kernel] Store fault in application at {:#x}", value);
+            run_next_app();
+        }
+        Trap::Exception(Exception::IllegalInstruction) => {
+            println!("[kernel] Illegal instruction in application");
+            run_next_app();
+        }
+        _ => panic!("Unsupported trap {:?}, stval = {:#x}!", cause, value),
+    }
+    cx
+}
