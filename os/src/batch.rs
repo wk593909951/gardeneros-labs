@@ -151,5 +151,14 @@ pub(crate) fn user_buffer_is_valid(start: usize, len: usize) -> bool {
 
 pub fn run_next_app() -> ! {
     load_next_app();
-    panic!("Shutdown machine!");
+    let user_sp = USER_STACK.get_sp();
+    let context = TrapContext::app_init_context(APP_BASE_ADDRESS, user_sp);
+    let slot = unsafe { push_kernel_context(context) };
+
+    println!("[kernel] Entering user mode at {:#x}, user sp={:#x}", APP_BASE_ADDRESS, user_sp);
+
+    unsafe extern "C" {
+        fn __restore(context: *const TrapContext) -> !;
+    }
+    unsafe { __restore(slot) }
 }

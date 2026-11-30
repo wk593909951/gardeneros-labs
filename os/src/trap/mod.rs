@@ -31,13 +31,18 @@ pub fn init() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn trap_handler(cx: &mut TrapContext) -> &mut TrapContext {
+pub unsafe extern "C" fn trap_handler(cx: *mut TrapContext) -> *mut TrapContext {
     let cause = scause::read().cause();
     let value = stval::read();
     match cause {
         Trap::Exception(Exception::UserEnvCall) => {
-            cx.sepc += 4;
-            cx.x[10] = syscall(cx.x[17], [cx.x[10], cx.x[11], cx.x[12]]) as usize;
+            let (id, args) = {
+                let saved = unsafe { &mut *cx };
+                saved.sepc += 4;
+                (saved.x[17], [saved.x[10], saved.x[11], saved.x[12]])
+            };
+            let result = syscall(id, args);
+            unsafe { (*cx).x[10] = result as usize };
         }
         Trap::Exception(Exception::StoreFault | Exception::StorePageFault) => {
             println!("[kernel] Store fault in application at {:#x}", value);
