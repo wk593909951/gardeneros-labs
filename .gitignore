@@ -10,3 +10,5 @@ target/
 *.key
 .DS_Store
 Thumbs.db
+
+/os/link_app.S
