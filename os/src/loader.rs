@@ -69,3 +69,15 @@ pub fn load_apps() -> usize {
     unsafe { asm!("fence.i", options(nostack)) };
     count
 }
+
+pub(crate) fn init_app_cx(app_id: usize) -> usize {
+    use crate::{task::TaskContext, trap::TrapContext};
+    use core::mem::size_of;
+
+    let trap_sp = kernel_stack_top(app_id) - size_of::<TrapContext>();
+    let trap = TrapContext::app_init_context(get_base_i(app_id), user_stack_top(app_id));
+    unsafe {
+        (trap_sp as *mut TrapContext).write(trap);
+        TaskContext::goto_restore().push_onto(trap_sp)
+    }
+}
