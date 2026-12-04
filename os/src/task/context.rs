@@ -15,13 +15,9 @@ const _: () = {
 impl TaskContext {
     pub fn goto_restore() -> Self {
         unsafe extern "C" {
-            fn __restore_task();
+            fn __restore();
         }
-        Self::with_entry(__restore_task as *const () as usize)
-    }
-
-    pub(super) fn with_entry(ra: usize) -> Self {
-        Self { ra, s: [0; 12] }
+        Self { ra: __restore as *const () as usize, s: [0; 12] }
     }
 
     /// The caller provides an aligned top of an unused kernel stack region.

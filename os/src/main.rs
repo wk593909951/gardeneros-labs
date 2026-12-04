@@ -7,7 +7,6 @@ mod lang_items;
 mod sbi;
 mod syscall;
 mod trap;
-mod batch;
 mod config;
 mod loader;
 mod task;
@@ -32,7 +31,6 @@ pub fn rust_main() -> ! {
     clear_bss();
     println!("[Kernel] Hello, world!");
     trap::init();
-    batch::init();
     loader::load_apps();
     task::run_first_task()
 }

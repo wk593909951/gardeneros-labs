@@ -49,8 +49,9 @@ pub fn user_stack_top(app_id: usize) -> usize {
     USER_STACKS[app_id].top()
 }
 
-pub fn load_apps() -> usize {
+pub fn load_apps() {
     let count = get_num_app();
+    println!("[loader] num_app = {}", count);
     let addresses = unsafe { slice::from_raw_parts((&raw const _num_app).add(1), count + 1) };
 
     for (id, bounds) in addresses.windows(2).enumerate() {
@@ -67,7 +68,6 @@ pub fn load_apps() -> usize {
     }
 
     unsafe { asm!("fence.i", options(nostack)) };
-    count
 }
 
 pub(crate) fn init_app_cx(app_id: usize) -> usize {

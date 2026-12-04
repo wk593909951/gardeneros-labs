@@ -31,9 +31,3 @@ __switch:
     .endr
     addi sp, sp, 112
     ret
-
-    .globl __restore_task
-__restore_task:
-    # Bridge to the batch-era Trap restore until its entry is updated.
-    mv a0, sp
-    j __restore

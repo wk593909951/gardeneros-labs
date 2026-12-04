@@ -7,7 +7,7 @@ use riscv::register::{
     stvec::{self, TrapMode},
 };
 
-use crate::batch::run_next_app;
+use crate::task::exit_current_and_run_next;
 use crate::syscall::syscall;
 
 pub(crate) use context::TrapContext;
@@ -31,7 +31,7 @@ pub fn init() {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn trap_handler(cx: *mut TrapContext) -> *mut TrapContext {
+pub unsafe extern "C" fn trap_handler(cx: *mut TrapContext) {
     let cause = scause::read().cause();
     let value = stval::read();
     match cause {
@@ -46,13 +46,12 @@ pub unsafe extern "C" fn trap_handler(cx: *mut TrapContext) -> *mut TrapContext 
         }
         Trap::Exception(Exception::StoreFault | Exception::StorePageFault) => {
             println!("[kernel] Store fault in application at {:#x}", value);
-            run_next_app();
+            exit_current_and_run_next();
         }
         Trap::Exception(Exception::IllegalInstruction) => {
             println!("[kernel] Illegal instruction in application");
-            run_next_app();
+            exit_current_and_run_next();
         }
         _ => panic!("Unsupported trap {:?}, stval = {:#x}!", cause, value),
     }
-    cx
 }
