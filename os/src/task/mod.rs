@@ -1,4 +1,3 @@
-mod check;
 mod context;
 mod switch;
 mod task;
@@ -6,6 +5,7 @@ mod task;
 use core::cell::RefCell;
 
 use crate::config::MAX_APP_NUM;
+use crate::loader::{get_num_app, init_app_cx};
 use lazy_static::lazy_static;
 
 pub use context::TaskContext;
@@ -26,18 +26,19 @@ struct TaskManagerInner {
 unsafe impl Sync for TaskManager {}
 
 lazy_static! {
-    static ref TASK_MANAGER: TaskManager = check::prepare();
+    static ref TASK_MANAGER: TaskManager = TaskManager::new();
 }
 
 impl TaskManager {
-    fn new(num_app: usize, init_context: fn(usize) -> usize) -> Self {
+    fn new() -> Self {
+        let num_app = get_num_app();
         assert!((1..=MAX_APP_NUM).contains(&num_app));
         let mut tasks = [
             TaskControlBlock { task_cx_ptr: 0, task_status: TaskStatus::UnInit };
             MAX_APP_NUM
         ];
         for (id, task) in tasks[..num_app].iter_mut().enumerate() {
-            task.task_cx_ptr = init_context(id);
+            task.task_cx_ptr = init_app_cx(id);
             task.task_status = TaskStatus::Ready;
         }
         Self { num_app, inner: RefCell::new(TaskManagerInner { tasks, current_task: 0 }) }
@@ -93,4 +94,8 @@ pub fn suspend_current_and_run_next() {
 pub fn exit_current_and_run_next() -> ! {
     TASK_MANAGER.switch_after(TaskStatus::Exited);
     panic!("An exited task must not be scheduled");
+}
+
+pub(crate) fn current_task_id() -> usize {
+    TASK_MANAGER.inner.borrow().current_task
 }

@@ -1,4 +1,4 @@
-use crate::batch::user_buffer_is_valid;
+use crate::{loader::user_buffer_is_valid, task::current_task_id};
 
 const FD_STDOUT: usize = 1;
 
@@ -9,7 +9,7 @@ pub fn sys_write(fd: usize, address: usize, len: usize) -> isize {
     if len == 0 {
         return 0;
     }
-    if !user_buffer_is_valid(address, len) {
+    if !user_buffer_is_valid(current_task_id(), address, len) {
         return -1;
     }
 

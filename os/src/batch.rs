@@ -116,13 +116,6 @@ unsafe fn push_kernel_context(context: TrapContext) -> *mut TrapContext {
 }
 
 
-pub(crate) fn user_buffer_is_valid(start: usize, len: usize) -> bool {
-    let Some(end) = start.checked_add(len) else {
-        return false;
-    };
-    (start >= APP_BASE_ADDRESS && end <= APP_BASE_ADDRESS + APP_SIZE_LIMIT)
-        || (start >= USER_STACK.bottom() && end <= USER_STACK.get_sp())
-}
 
 pub fn run_next_app() -> ! {
     load_next_app();

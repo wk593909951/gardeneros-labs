@@ -81,3 +81,13 @@ pub(crate) fn init_app_cx(app_id: usize) -> usize {
         TaskContext::goto_restore().push_onto(trap_sp)
     }
 }
+
+pub(crate) fn user_buffer_is_valid(app_id: usize, start: usize, len: usize) -> bool {
+    let Some(end) = start.checked_add(len) else {
+        return false;
+    };
+    let base = get_base_i(app_id);
+    let stack_top = user_stack_top(app_id);
+    (start >= base && end <= base + APP_SIZE_LIMIT)
+        || (start >= stack_top - USER_STACK_SIZE && end <= stack_top)
+}

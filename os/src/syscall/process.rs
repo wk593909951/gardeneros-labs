@@ -1,6 +1,13 @@
-use crate::batch::run_next_app;
+use crate::task::{
+    current_task_id, exit_current_and_run_next, suspend_current_and_run_next,
+};
 
-pub fn sys_exit(code: i32) -> ! {
-    println!("[kernel] Application exited with code {}", code);
-    run_next_app()
+pub fn sys_exit(exit_code: i32) -> ! {
+    println!("[kernel] app_{} exited with code {}", current_task_id(), exit_code);
+    exit_current_and_run_next()
+}
+
+pub fn sys_yield() -> isize {
+    suspend_current_and_run_next();
+    0
 }
