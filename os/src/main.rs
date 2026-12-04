@@ -8,6 +8,8 @@ mod sbi;
 mod syscall;
 mod trap;
 mod batch;
+mod config;
+mod loader;
 
 use core::arch::global_asm;
 
@@ -30,5 +32,20 @@ pub fn rust_main() -> ! {
     println!("[Kernel] Hello, world!");
     trap::init();
     batch::init();
-    batch::run_next_app();
+
+    let num_app = loader::load_apps();
+    for id in 0..num_app {
+        let kernel_top = loader::kernel_stack_top(id);
+        let user_top = loader::user_stack_top(id);
+        println!(
+            "[loader] app_{} stacks: kernel [{:#x}, {:#x}), user [{:#x}, {:#x})",
+            id,
+            kernel_top - config::KERNEL_STACK_SIZE,
+            kernel_top,
+            user_top - config::USER_STACK_SIZE,
+            user_top,
+        );
+    }
+    println!("[loader] All {} application images loaded.", num_app);
+    sbi::shutdown();
 }
