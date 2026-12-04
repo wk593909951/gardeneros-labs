@@ -12,7 +12,7 @@ OBJCOPY := rust-objcopy --binary-architecture=riscv64
 build: binary
 
 elf:
-	cargo build --release --bins
+	python3 build.py
 
 binary: elf
 	@set -e; for elf in $(ELFS); do \
