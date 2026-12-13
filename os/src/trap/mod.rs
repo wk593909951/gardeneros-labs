@@ -2,12 +2,14 @@ mod context;
 
 use core::arch::global_asm;
 use riscv::register::{
-    scause::{self, Exception, Trap},
+    scause::{self, Exception, Interrupt, Trap},
+    sie,
     stval,
     stvec::{self, TrapMode},
 };
 
-use crate::task::exit_current_and_run_next;
+use crate::task::{exit_current_and_run_next, suspend_current_and_run_next};
+use crate::timer::set_next_trigger;
 use crate::syscall::syscall;
 
 pub(crate) use context::TrapContext;
@@ -19,6 +21,10 @@ const _: () = {
     assert!(core::mem::offset_of!(TrapContext, sstatus) == 32 * 8);
     assert!(core::mem::offset_of!(TrapContext, sepc) == 33 * 8);
 };
+
+pub fn enable_timer_interrupt() {
+    unsafe { sie::set_stimer(); }
+}
 
 pub fn init() {
     unsafe extern "C" {
@@ -51,6 +57,10 @@ pub unsafe extern "C" fn trap_handler(cx: *mut TrapContext) {
         Trap::Exception(Exception::IllegalInstruction) => {
             println!("[kernel] Illegal instruction in application");
             exit_current_and_run_next();
+        }
+        Trap::Interrupt(Interrupt::SupervisorTimer) => {
+            set_next_trigger();
+            suspend_current_and_run_next();
         }
         _ => panic!("Unsupported trap {:?}, stval = {:#x}!", cause, value),
     }
