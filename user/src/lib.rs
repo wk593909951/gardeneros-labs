@@ -41,3 +41,7 @@ pub fn exit(exit_code: i32) -> isize {
 pub fn yield_() -> isize {
     syscall::sys_yield()
 }
+
+use syscall::sys_get_time;
+
+pub fn get_time() -> isize { sys_get_time() }
