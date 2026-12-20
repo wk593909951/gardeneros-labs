@@ -14,4 +14,5 @@ pub fn init() {
     heap_allocator::heap_test();
     frame_allocator::init_frame_allocator();
     frame_allocator::frame_allocator_test();
+    page_table::page_table_test();
 }
