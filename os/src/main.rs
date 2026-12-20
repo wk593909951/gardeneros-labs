@@ -10,12 +10,12 @@ extern crate bitflags;
 mod console;
 mod lang_items;
 mod sbi;
-mod syscall;
-mod trap;
+// mod syscall;
+// mod trap;
 mod config;
 mod loader;
-mod task;
-mod timer;
+// mod task;
+// mod timer;
 mod mm;
 mod sync;
 

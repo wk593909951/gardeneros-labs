@@ -23,12 +23,12 @@ fn main() -> io::Result<()> {
     })?;
 
     for app in &apps {
-        let bin = format!("{APP_TARGET_DIR}/{app}.bin");
-        println!("cargo:rerun-if-changed={bin}");
-        if !Path::new(&bin).is_file() {
+        let elf = format!("{APP_TARGET_DIR}/{app}");
+        println!("cargo:rerun-if-changed={elf}");
+        if !Path::new(&elf).is_file() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
-                format!("{bin} is missing. Run make build in the user directory first"),
+                format!("{elf} is missing. Build the user ELF files first"),
             ));
         }
     }
@@ -45,7 +45,7 @@ fn main() -> io::Result<()> {
     for (index, app) in apps.iter().enumerate() {
         writeln!(asm, "    .global app_{index}_start, app_{index}_end")?;
         writeln!(asm, "app_{index}_start:")?;
-        writeln!(asm, "    .incbin \"{APP_TARGET_DIR}/{app}.bin\"")?;
+        writeln!(asm, "    .incbin \"{APP_TARGET_DIR}/{app}\"")?;
         writeln!(asm, "app_{index}_end:")?;
     }
     Ok(())
