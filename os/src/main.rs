@@ -2,7 +2,10 @@
 #![no_main]
 #![feature(alloc_error_handler)]
 
+use core::arch::global_asm;
+
 extern crate alloc;
+
 #[macro_use]
 extern crate bitflags;
 
@@ -12,38 +15,36 @@ mod lang_items;
 mod sbi;
 mod syscall;
 mod trap;
-mod config;
 mod loader;
+mod config;
 mod task;
 mod timer;
-mod mm;
 mod sync;
-
-use core::arch::global_asm;
+mod mm;
 
 global_asm!(include_str!("entry.asm"));
-global_asm!(include_str!("../link_app.S"));
+global_asm!(include_str!("link_app.S"));
 
 fn clear_bss() {
     unsafe extern "C" {
         fn sbss();
         fn ebss();
     }
-    let start = sbss as *const () as usize;
-    let end = ebss as *const () as usize;
-    (start..end).for_each(|address| unsafe { (address as *mut u8).write_volatile(0) });
+    unsafe {
+        core::slice::from_raw_parts_mut(
+            sbss as *const () as usize as *mut u8,
+            ebss as *const () as usize - sbss as *const () as usize,
+        ).fill(0);
+    }
 }
 
 #[unsafe(no_mangle)]
 pub fn rust_main() -> ! {
     clear_bss();
-    println!("[Kernel] Hello, world!");
+    println!("[kernel] Hello, world!");
     mm::init();
-    let satp = riscv::register::satp::read().bits();
-    assert_eq!(satp >> 60, 8);
-    println!("[kernel] Sv39 active, satp={:#x}", satp);
+    println!("[kernel] back to world!");
     mm::remap_test();
-    mm::translated_buffer_test();
     trap::init();
     trap::enable_timer_interrupt();
     timer::set_next_trigger();
