@@ -1,29 +1,31 @@
-use core::mem::{offset_of, size_of};
+use crate::trap::trap_return;
 
-#[repr(C, align(16))]
+#[repr(C)]
 pub struct TaskContext {
     ra: usize,
+    sp: usize,
     s: [usize; 12],
 }
 
-const _: () = {
-    assert!(offset_of!(TaskContext, ra) == 0);
-    assert!(offset_of!(TaskContext, s) == 8);
-    assert!(size_of::<TaskContext>() == 112);
-};
-
 impl TaskContext {
-    pub fn goto_restore() -> Self {
-        unsafe extern "C" {
-            fn __restore();
+    pub fn zero_init() -> Self {
+        Self {
+            ra: 0,
+            sp: 0,
+            s: [0; 12],
         }
-        Self { ra: __restore as *const () as usize, s: [0; 12] }
     }
-
-    /// The caller provides an aligned top of an unused kernel stack region.
-    pub(crate) unsafe fn push_onto(self, stack_top: usize) -> usize {
-        let sp = stack_top - size_of::<Self>();
-        unsafe { (sp as *mut Self).write(self) };
-        sp
+    pub fn goto_trap_return(kstack_ptr: usize) -> Self {
+        Self {
+            ra: trap_return as *const () as usize,
+            sp: kstack_ptr,
+            s: [0; 12],
+        }
     }
 }
+
+const _: () = {
+    assert!(core::mem::size_of::<TaskContext>() == 14 * 8);
+    assert!(core::mem::offset_of!(TaskContext, sp) == 8);
+    assert!(core::mem::offset_of!(TaskContext, s) == 16);
+};

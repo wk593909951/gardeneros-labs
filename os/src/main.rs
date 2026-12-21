@@ -10,12 +10,12 @@ extern crate bitflags;
 mod console;
 mod lang_items;
 mod sbi;
-// mod syscall;
-// mod trap;
+mod syscall;
+mod trap;
 mod config;
 mod loader;
-// mod task;
-// mod timer;
+mod task;
+mod timer;
 mod mm;
 mod sync;
 
@@ -39,5 +39,13 @@ pub fn rust_main() -> ! {
     clear_bss();
     println!("[Kernel] Hello, world!");
     mm::init();
-    sbi::shutdown()
+    let satp = riscv::register::satp::read().bits();
+    assert_eq!(satp >> 60, 8);
+    println!("[kernel] Sv39 active, satp={:#x}", satp);
+    mm::remap_test();
+    mm::translated_buffer_test();
+    trap::init();
+    trap::enable_timer_interrupt();
+    timer::set_next_trigger();
+    task::run_first_task()
 }

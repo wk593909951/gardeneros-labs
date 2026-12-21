@@ -183,3 +183,32 @@ pub(super) fn page_table_test() {
     assert!(!view.translate(next).unwrap().is_valid());
     println!("page_table_test passed!");
 }
+
+pub fn translated_byte_buffer(token: usize, ptr: *const u8, len: usize) -> Option<Vec<&'static [u8]>> {
+    let page_table = PageTable::from_token(token);
+    let mut start = ptr as usize;
+    let end = start.checked_add(len)?;
+    if start >= (1usize << 38) || end > (1usize << 38) {
+        return None;
+    }
+    let mut v = Vec::new();
+    while start < end {
+        let start_va = VirtAddr::from(start);
+        let mut vpn = start_va.floor();
+        let pte = page_table.translate(vpn)?;
+        if !pte.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::R) {
+            return None;
+        }
+        let ppn = pte.ppn();
+        vpn.step();
+        let mut end_va: VirtAddr = vpn.into();
+        end_va = end_va.min(VirtAddr::from(end));
+        if end_va.page_offset() == 0 {
+            v.push(&ppn.get_bytes_array()[start_va.page_offset()..]);
+        } else {
+            v.push(&ppn.get_bytes_array()[start_va.page_offset()..end_va.page_offset()]);
+        }
+        start = end_va.into();
+    }
+    Some(v)
+}

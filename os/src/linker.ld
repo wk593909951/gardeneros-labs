@@ -12,7 +12,8 @@ SECTIONS
         *(.text.entry)
         . = ALIGN(4K);
         strampoline = .;
-        *(.text.trampoline)
+        *(.text.trampoline);
+        ASSERT(. <= strampoline + 4K, "trampoline exceeds one page");
         . = strampoline + 4K;
         *(.text .text.*)
     }
