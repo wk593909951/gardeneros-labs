@@ -6,7 +6,7 @@ use crate::task::{
 
 pub fn sys_exit(exit_code: i32) -> ! {
     println!("[kernel] app_{} exited with code {}", current_task_id(), exit_code);
-    exit_current_and_run_next()
+    exit_current_and_run_next(exit_code)
 }
 
 pub fn sys_yield() -> isize {

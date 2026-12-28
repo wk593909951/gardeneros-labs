@@ -11,7 +11,7 @@ use processor::{schedule, take_current_task};
 use switch::__switch;
 
 pub use context::TaskContext;
-pub use processor::{current_task, current_trap_cx, current_user_token};
+pub use processor::{run_tasks, current_task, current_trap_cx, current_user_token};
 pub use task::{TaskControlBlock, TaskStatus};
 
 use crate::loader::get_app_data_by_name;
@@ -25,12 +25,6 @@ lazy_static! {
 
 pub fn add_initproc() {
     add_task(INITPROC.clone());
-}
-
-pub fn run_first_task() -> ! {
-    add_initproc();
-    println!("[kernel] initproc queued, pid={}", INITPROC.getpid());
-    crate::sbi::shutdown()
 }
 
 pub fn current_task_id() -> usize {
@@ -55,9 +49,25 @@ pub fn suspend_current_and_run_next() {
     schedule(task_cx_ptr);
 }
 
-pub fn exit_current_and_run_next() -> ! {
+pub fn exit_current_and_run_next(exit_code: i32) -> ! {
     let task = take_current_task().unwrap();
-    task.inner_exclusive_access().task_status = TaskStatus::Zombie;
+    if Arc::ptr_eq(&task, &INITPROC) {
+        crate::sbi::shutdown();
+    }
+    let mut inner = task.inner_exclusive_access();
+    inner.task_status = TaskStatus::Zombie;
+    inner.exit_code = exit_code;
+
+    {
+        let mut initproc_inner = INITPROC.inner_exclusive_access();
+        for child in inner.children.drain(..) {
+            child.inner_exclusive_access().parent = Some(Arc::downgrade(&INITPROC));
+            initproc_inner.children.push(child);
+        }
+    }
+    inner.memory_set.recycle_data_pages();
+    drop(inner);
+    drop(task);
     let mut unused = TaskContext::zero_init();
     schedule(&raw mut unused);
     panic!("exited task resumed");
