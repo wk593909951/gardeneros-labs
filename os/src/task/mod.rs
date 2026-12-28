@@ -1,6 +1,7 @@
 mod context;
 mod manager;
 mod pid;
+mod processor;
 mod switch;
 mod task;
 
