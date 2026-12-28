@@ -8,7 +8,7 @@ use address::{VPNRange, StepByOne};
 pub use address::{PhysAddr, VirtAddr, PhysPageNum, VirtPageNum};
 pub use frame_allocator::{FrameTracker, frame_alloc};
 use page_table::{PTEFlags};
-pub use page_table::{PageTable, PageTableEntry, translated_byte_buffer};
+pub use page_table::{PageTable, PageTableEntry, translated_byte_buffer, translated_write_byte};
 pub use memory_set::{MemorySet, KERNEL_SPACE, MapPermission, remap_test};
 
 pub fn init() {

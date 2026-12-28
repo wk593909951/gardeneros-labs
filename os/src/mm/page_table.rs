@@ -13,7 +13,7 @@ bitflags! {
     }
 }
 
-use super::{frame_alloc, PhysPageNum, FrameTracker, VirtPageNum, VirtAddr, StepByOne};
+use super::{frame_alloc, PhysAddr, PhysPageNum, FrameTracker, VirtPageNum, VirtAddr, StepByOne};
 
 #[derive(Copy, Clone)]
 #[repr(C)]
@@ -211,4 +211,18 @@ pub fn translated_byte_buffer(token: usize, ptr: *const u8, len: usize) -> Optio
         start = end_va.into();
     }
     Some(v)
+}
+
+pub fn translated_write_byte(token: usize, ptr: *mut u8) -> Option<*mut u8> {
+    let addr = ptr as usize;
+    if addr >= (1usize << 38) {
+        return None;
+    }
+    let va = VirtAddr::from(addr);
+    let entry = PageTable::from_token(token).translate(va.floor())?;
+    if !entry.flags().contains(PTEFlags::V | PTEFlags::U | PTEFlags::W) {
+        return None;
+    }
+    let page_base = PhysAddr::from(entry.ppn()).0;
+    Some((page_base + va.page_offset()) as *mut u8)
 }

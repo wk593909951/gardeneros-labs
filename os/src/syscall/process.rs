@@ -16,3 +16,6 @@ pub fn sys_yield() -> isize {
 pub fn sys_get_time() -> isize {
     get_time_ms() as isize
 }
+
+// process/lifecycle.rs contains the new process-control handlers. Link that
+// module after named loading, PCB/scheduling and user-address translation land.
