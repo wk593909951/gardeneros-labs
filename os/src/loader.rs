@@ -1,3 +1,7 @@
+use alloc::vec::Vec;
+use core::ffi::CStr;
+use lazy_static::lazy_static;
+
 pub fn get_num_app() -> usize {
     unsafe extern "C" { fn _num_app(); }
     unsafe { (_num_app as *const () as *const usize).read_volatile() }
@@ -17,4 +21,38 @@ pub fn get_app_data(app_id: usize) -> &'static [u8] {
             app_start[app_id + 1] - app_start[app_id]
         )
     }
+}
+
+lazy_static! {
+    static ref APP_NAMES: Vec<&'static str> = {
+        unsafe extern "C" {
+            static _app_names: u8;
+        }
+        let num_app = get_num_app();
+        let mut names = Vec::with_capacity(num_app);
+        // build.rs emits one NUL-terminated name per application, in ELF order.
+        unsafe {
+            let mut start = (&raw const _app_names).cast();
+            for _ in 0..num_app {
+                let name = CStr::from_ptr(start);
+                names.push(name.to_str().unwrap());
+                start = start.add(name.to_bytes_with_nul().len());
+            }
+        }
+        names
+    };
+}
+
+#[allow(dead_code)]
+pub fn get_app_data_by_name(name: &str) -> Option<&'static [u8]> {
+    APP_NAMES.iter().position(|&app| app == name).map(get_app_data)
+}
+
+#[allow(dead_code)]
+pub fn list_apps() {
+    println!("/**** APPS ****");
+    for name in APP_NAMES.iter() {
+        println!("{}", name);
+    }
+    println!("**************/");
 }
