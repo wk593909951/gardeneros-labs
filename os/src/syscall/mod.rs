@@ -1,6 +1,7 @@
 mod fs;
 mod process;
 use process::sys_get_time;
+use process::lifecycle;
 
 const SYSCALL_READ: usize = 63;
 const SYSCALL_WRITE: usize = 64;
@@ -15,6 +16,6 @@ pub fn syscall(id: usize, args: [usize; 3]) -> isize {
         SYSCALL_EXIT => process::sys_exit(args[0] as i32),
         SYSCALL_YIELD => process::sys_yield(),
         SYSCALL_GET_TIME => sys_get_time(),
-        _ => panic!("Unsupported syscall_id: {}", id),
+        _ => lifecycle::dispatch(id, args).unwrap_or_else(|| panic!("Unsupported syscall_id: {}", id)),
     }
 }

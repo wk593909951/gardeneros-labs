@@ -226,3 +226,43 @@ pub fn translated_write_byte(token: usize, ptr: *mut u8) -> Option<*mut u8> {
     let page_base = PhysAddr::from(entry.ppn()).0;
     Some((page_base + va.page_offset()) as *mut u8)
 }
+
+use alloc::string::String;
+
+impl PageTable {
+    pub fn translate_va(&self, va: VirtAddr, access: PTEFlags) -> Option<PhysAddr> {
+        if va.0 >= (1usize << 38) {
+            return None;
+        }
+        let entry = self.translate(va.floor())?;
+        if !entry.flags().contains(PTEFlags::V | PTEFlags::U | access) {
+            return None;
+        }
+        let base = PhysAddr::from(entry.ppn());
+        Some(PhysAddr::from(base.0 + va.page_offset()))
+    }
+}
+
+pub fn translated_str(token: usize, ptr: *const u8) -> Option<String> {
+    let table = PageTable::from_token(token);
+    let mut addr = ptr as usize;
+    let mut path = String::new();
+    loop {
+        let pa = table.translate_va(VirtAddr::from(addr), PTEFlags::R)?;
+        let byte = unsafe { (pa.0 as *const u8).read() };
+        if byte == 0 {
+            return Some(path);
+        }
+        path.push(byte as char);
+        addr += 1;
+    }
+}
+
+pub fn translated_refmut<T>(token: usize, ptr: *mut T) -> Option<&'static mut T> {
+    let va = VirtAddr::from(ptr as usize);
+    if !ptr.is_aligned() || va.page_offset() + core::mem::size_of::<T>() > crate::config::PAGE_SIZE {
+        return None;
+    }
+    let pa = PageTable::from_token(token).translate_va(va, PTEFlags::W)?;
+    Some(pa.get_mut())
+}

@@ -15,7 +15,7 @@ pub use processor::{current_task, current_trap_cx, current_user_token};
 pub use task::{TaskControlBlock, TaskStatus};
 
 use crate::loader::get_app_data_by_name;
-use manager::add_task;
+pub(crate) use manager::add_task;
 
 lazy_static! {
     pub static ref INITPROC: Arc<TaskControlBlock> = Arc::new(

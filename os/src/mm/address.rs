@@ -193,3 +193,9 @@ impl<T> Iterator for SimpleRangeIterator<T> where
     }
 }
 pub type VPNRange = SimpleRange<VirtPageNum>;
+
+impl PhysAddr {
+    pub fn get_mut<T>(&self) -> &'static mut T {
+        unsafe { (self.0 as *mut T).as_mut().unwrap() }
+    }
+}
